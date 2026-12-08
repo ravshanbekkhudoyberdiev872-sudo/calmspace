@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalmSpace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --midnight: #0B1026;
+    --indigo: #1B2150;
+    --blue: #8FB8FF;
+    --lavender: #B9A7F5;
+    --mist: #E8ECFF;
+    --dusk: #9AA3C7;
+    --glass: rgba(255, 255, 255, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--mist);
+    background:
+      radial-gradient(circle at 82% 10%, rgba(185, 167, 245, 0.28), transparent 26%),
+      linear-gradient(180deg, var(--midnight) 0%, var(--indigo) 100%) fixed;
+  }
+
+  /* animated night scene sits behind everything */
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+
+  main { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 36px 20px 60px; }
+
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 64px; }
+  .logo { font-family: 'Fraunces', Georgia, serif; font-size: 26px; font-weight: 600; letter-spacing: 0.01em; }
+  .moon { font-size: 24px; color: var(--lavender); }
+
+  h1 { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: clamp(30px, 5vw, 44px); line-height: 1.15; }
+  .sub { margin: 12px 0 40px; color: var(--dusk); max-width: 46ch; line-height: 1.6; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+  .tile {
+    color: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 24px 18px 20px;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 22px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 10px 30px rgba(3, 6, 20, 0.35);
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
+  }
+  .tile:hover { transform: translateY(-4px); background: rgba(255, 255, 255, 0.12); }
+  .toggle {
+    font: inherit; color: inherit; cursor: pointer; background: none; border: 0;
+    width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 4px 0; border-radius: 14px;
+  }
+  .toggle:focus-visible, .chip:focus-visible, .btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+  /* sliders */
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0;
+    background: transparent; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 4px;
+    background: linear-gradient(to right, var(--lavender) var(--fill, 50%), rgba(255,255,255,0.18) var(--fill, 50%));
+  }
+  input[type=range]::-moz-range-track {
+    height: 4px; border-radius: 4px;
+    background: linear-gradient(to right, var(--lavender) var(--fill, 50%), rgba(255,255,255,0.18) var(--fill, 50%));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; margin-top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--mist);
+    box-shadow: 0 0 0 4px rgba(185,167,245,0.25), 0 2px 8px rgba(3,6,20,0.5); transition: box-shadow 0.3s ease;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--mist);
+    box-shadow: 0 0 0 4px rgba(185,167,245,0.25), 0 2px 8px rgba(3,6,20,0.5);
+  }
+  input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 7px rgba(185,167,245,0.3), 0 2px 8px rgba(3,6,20,0.5); }
+  input[type=range]:focus-visible { outline: 2px solid var(--blue); outline-offset: 6px; }
+  .tile:not(.on) .vol { opacity: 0.5; }
+
+  /* master panel, buttons and mix chips */
+  .panel {
+    display: flex; align-items: center; gap: 20px; padding: 16px 22px; margin-bottom: 36px;
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 18px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(3, 6, 20, 0.35);
+  }
+  .panel label { font-family: 'Fraunces', Georgia, serif; font-size: 18px; white-space: nowrap; }
+  .btn {
+    font: inherit; font-weight: 500; color: var(--midnight); background: var(--lavender); border: 0;
+    border-radius: 999px; padding: 10px 20px; cursor: pointer; white-space: nowrap;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(185, 167, 245, 0.4); }
+  h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 400; font-size: 22px; margin-bottom: 14px; }
+  .mixes { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+  .chip {
+    font: inherit; color: var(--mist); cursor: pointer; padding: 10px 18px;
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 999px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    transition: transform 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+  }
+  .chip:hover:not(:disabled) { transform: translateY(-2px); background: rgba(255,255,255,0.14); border-color: rgba(185,167,245,0.6); }
+  .chip:disabled { opacity: 0.4; cursor: default; }
+  @media (max-width: 760px) { .panel { flex-wrap: wrap; } .panel label { width: 100%; } .panel input { flex: 1; } }
+
+  .tile .icon { font-size: 38px; transition: transform 0.3s ease; }
+  .tile .name { font-family: 'Fraunces', Georgia, serif; font-size: 19px; }
+  .tile .state { font-size: 13px; color: var(--dusk); display: flex; align-items: center; gap: 6px; }
+  .tile .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dusk); opacity: 0.5; transition: all 0.3s ease; }
+
+  /* a tile that is playing glows lavender */
+  .tile.on {
+    border-color: rgba(185, 167, 245, 0.7);
+    box-shadow: 0 0 0 1px rgba(185, 167, 245, 0.35), 0 12px 40px rgba(185, 167, 245, 0.32);
+  }
+  .tile.on .icon { transform: scale(1.1); }
+  .tile.on .state { color: var(--mist); }
+  .tile.on .dot { background: var(--blue); opacity: 1; box-shadow: 0 0 8px var(--blue); }
+
+  /* focus timer + weekly stats */
+  .focus { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-bottom: 64px; }
+  .card {
+    padding: 28px 24px; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(3, 6, 20, 0.35);
+  }
+  .timer { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .ring { position: relative; width: 240px; height: 240px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 8; }
+  .ring .track { stroke: rgba(255, 255, 255, 0.1); }
+  .ring .arc {
+    stroke: url(#ringGrad); stroke-linecap: round; stroke-dasharray: 603.19; stroke-dashoffset: 603.19;
+    filter: drop-shadow(0 0 8px rgba(143, 184, 255, 0.5)); transition: stroke-dashoffset 0.3s linear;
+  }
+  .clock { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  #time { font-family: 'Fraunces', Georgia, serif; font-size: 52px; line-height: 1; }
+  #timeNote { font-size: 13px; color: var(--dusk); }
+  .durations { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .durations .chip { padding: 8px 16px; }
+  .chip[aria-pressed="true"] { background: rgba(185, 167, 245, 0.22); border-color: rgba(185, 167, 245, 0.7); }
+  #timerBtn { min-width: 150px; }
+  .week h2 { margin-bottom: 6px; }
+  .today { color: var(--dusk); font-size: 14px; margin-bottom: 22px; line-height: 1.5; }
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 130px; }
+  .col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+  .col .val { font-size: 12px; color: var(--dusk); min-height: 14px; }
+  .col .bar {
+    width: 100%; max-width: 34px; border-radius: 8px 8px 4px 4px; opacity: 0.55;
+    background: linear-gradient(180deg, var(--blue), var(--lavender)); transition: height 0.3s ease;
+  }
+  .col .bar.today { opacity: 1; box-shadow: 0 0 16px rgba(185, 167, 245, 0.4); }
+  .col .day { font-size: 12px; color: var(--dusk); }
+  .hint { margin-top: 16px; color: var(--dusk); font-size: 13px; }
+  @media (max-width: 760px) {
+    .focus { grid-template-columns: 1fr; margin-bottom: 48px; }
+    .durations { gap: 6px; }
+    .durations .chip { padding: 8px 10px; font-size: 13px; }
+  }
+
+  @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, 1fr); } header { margin-bottom: 40px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <span class="moon">☾</span>
+    <span class="logo">CalmSpace</span>
+  </header>
+
+  <section class="focus">
+    <div class="card timer">
+      <div class="ring">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8FB8FF"/>
+              <stop offset="1" stop-color="#B9A7F5"/>
+            </linearGradient>
+          </defs>
+          <circle class="track" cx="110" cy="110" r="96"/>
+          <circle class="arc" id="ringArc" cx="110" cy="110" r="96"/>
+        </svg>
+        <div class="clock" role="timer">
+          <span id="time">25:00</span>
+          <span id="timeNote">Ready to focus</span>
+        </div>
+      </div>
+      <div class="durations" id="durations"></div>
+      <button class="btn" id="timerBtn">Start</button>
+    </div>
+
+    <div class="card week">
+      <h2>This week</h2>
+      <p class="today" id="todayStats"></p>
+      <div class="chart" id="chart"></div>
+      <p class="hint" id="chartHint">Finish a session to see your week here.</p>
+    </div>
+  </section>
+
+  <h1>Your soundscape</h1>
+  <p class="sub">Tap a sound to blend it into your space. Mix as many as you like.</p>
+
+  <div class="panel">
+    <label for="masterVol">Master volume</label>
+    <input type="range" id="masterVol" min="0" max="100" value="80">
+    <button class="btn" id="saveBtn">Save my mix</button>
+  </div>
+
+  <h2>Mixes</h2>
+  <div class="mixes" id="mixes"></div>
+
+  <h2>Sounds</h2>
+  <div class="grid" id="grid"></div>
+</main>
+
+<script>
+/* ---------- Audio setup ---------- */
+let ctx, master, noise;
+let masterVol = 0.8;   // created on the first click (browsers require this)
+
+function initAudio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  // a soft limiter at the end so many sounds together never get harsh
+  const limiter = ctx.createDynamicsCompressor();
+  master = ctx.createGain();
+  master.gain.value = masterVol;
+  master.connect(limiter);
+  limiter.connect(ctx.destination);
+  noise = { white: makeNoise(false), brown: makeNoise(true) };
+}
+
+// 6 seconds of random noise. "Brown" noise is a deeper, rumbly kind.
+function makeNoise(brown) {
+  const len = ctx.sampleRate * 6;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    else d[i] = w;
+  }
+  return buf;
+}
+
+/* ---------- Small helpers ---------- */
+function src(buf) {                       // looping noise source
+  const s = ctx.createBufferSource();
+  s.buffer = buf; s.loop = true;
+  s.start(0, Math.random() * 5);
+  return s;
+}
+function filt(type, freq, q) {            // a filter
+  const f = ctx.createBiquadFilter();
+  f.type = type; f.frequency.value = freq;
+  if (q) f.Q.value = q;
+  return f;
+}
+function amp(v) {                         // a volume knob
+  const g = ctx.createGain(); g.gain.value = v; return g;
+}
+function chain(...nodes) {                // connect nodes one after another
+  for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
+}
+function lfo(rate, depth, param) {        // a slow wobble applied to a setting
+  const o = ctx.createOscillator();
+  const g = amp(depth);
+  o.frequency.value = rate;
+  o.connect(g); g.connect(param);
+  o.start();
+}
+function repeat(s, fn, minMs, maxMs) {    // run fn at random times, only while the sound is on
+  s.fire = fn;
+  (function run() {
+    if (s.on) fn();
+    setTimeout(run, minMs + Math.random() * (maxMs - minMs));
+  })();
+}
+
+/* ---------- The 8 sounds ---------- */
+const sounds = [
+  { id: 'rain', name: 'Rain', icon: '🌧\uFE0F', build(out) {
+    chain(src(noise.white), filt('highpass', 900), filt('lowpass', 9000), amp(0.3), out);
+    chain(src(noise.white), filt('bandpass', 2500, 0.5), amp(0.2), out);
+    chain(src(noise.brown), filt('lowpass', 400), amp(0.3), out);
+  }},
+
+  { id: 'thunder', name: 'Thunder', icon: '⛈\uFE0F', build(out, s) {
+    const roll = amp(0);
+    chain(src(noise.brown), filt('lowpass', 180), amp(3), roll, out);
+    repeat(s, () => {                       // a distant rumble that swells and fades
+      const now = ctx.currentTime;
+      const t = now + 0.6 + Math.random() * 1.2;   // the rumble arrives just after the flash
+      lightning();
+      roll.gain.cancelScheduledValues(now);
+      roll.gain.setValueAtTime(roll.gain.value, now);
+      roll.gain.setValueAtTime(0.0001, t);
+      roll.gain.linearRampToValueAtTime(1, t + 0.4 + Math.random() * 0.6);
+      roll.gain.exponentialRampToValueAtTime(0.001, t + 5 + Math.random() * 3);
+    }, 8000, 17000);
+  }},
+
+  { id: 'wind', name: 'Wind', icon: '🌬\uFE0F', build(out) {
+    const band = filt('bandpass', 500, 1.2);
+    const gusts = amp(0.7);
+    lfo(0.12, 250, band.frequency);         // the pitch drifts
+    lfo(0.09, 0.4, gusts.gain);             // the strength rises and falls
+    chain(src(noise.white), band, gusts, out);
+  }},
+
+  { id: 'fire', name: 'Fireplace', icon: '🔥', build(out, s) {
+    chain(src(noise.brown), filt('lowpass', 300), amp(0.9), out);
+    repeat(s, () => {                       // tiny crackles
+      const t = ctx.currentTime;
+      const b = ctx.createBufferSource();
+      b.buffer = noise.white;
+      const g = amp(0);
+      chain(b, filt('highpass', 1500 + Math.random() * 3000), g, out);
+      g.gain.setValueAtTime(0.15 + Math.random() * 0.5, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.02 + Math.random() * 0.05);
+      b.start(t, Math.random() * 4, 0.1);
+    }, 60, 380);
+  }},
+
+  { id: 'ocean', name: 'Ocean', icon: '🌊', build(out) {
+    const lp = filt('lowpass', 800);
+    const swell = amp(0.55);
+    lfo(0.09, 400, lp.frequency);           // each wave brightens as it rises
+    lfo(0.09, 0.45, swell.gain);            // and gets louder
+    chain(src(noise.white), lp, swell, out);
+    chain(src(noise.brown), filt('lowpass', 300), amp(0.4), out);
+  }},
+
+  { id: 'birds', name: 'Birds', icon: '🐦', build(out, s) {
+    function chirp(f, delay) {
+      const t = ctx.currentTime + delay;
+      const o = ctx.createOscillator();
+      const g = amp(0);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * (1.3 + Math.random() * 0.5), t + 0.09);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      chain(o, g, out);
+      o.start(t); o.stop(t + 0.15);
+    }
+    repeat(s, () => {                       // a short song of 1 to 4 chirps
+      const count = 1 + Math.floor(Math.random() * 4);
+      const base = 2500 + Math.random() * 2500;
+      for (let i = 0; i < count; i++) chirp(base, i * 0.14);
+    }, 1200, 4500);
+  }},
+
+  { id: 'stream', name: 'Stream', icon: '💧', build(out) {
+    [[1100, 0.7], [2400, 1.1], [3800, 1.7]].forEach(([f, rate]) => {
+      const band = filt('bandpass', f, 1.5);
+      lfo(rate, f * 0.25, band.frequency);  // the bubbling
+      chain(src(noise.white), band, amp(0.6), out);
+    });
+    chain(src(noise.brown), filt('lowpass', 500), amp(0.25), out);
+  }},
+
+  { id: 'deep', name: 'Deep noise', icon: '🌑', build(out) {
+    chain(src(noise.brown), filt('lowpass', 600), amp(1.4), out);
+  }}
+];
+
+/* ---------- Tiles, sliders and mixes ---------- */
+const grid = document.getElementById('grid');
+sounds.forEach(s => { s.vol = 1; });          // every sound starts at full volume
+
+function fill(slider) {                       // colours the filled part of a slider
+  slider.style.setProperty('--fill', slider.value + '%');
+}
+
+sounds.forEach(s => {
+  const tile = document.createElement('div');
+  tile.className = 'tile';
+  tile.innerHTML = `<button class="toggle" aria-pressed="false">
+                      <span class="icon">${s.icon}</span>
+                      <span class="name">${s.name}</span>
+                      <span class="state"><span class="dot"></span><span class="label">Off</span></span>
+                    </button>
+                    <input class="vol" type="range" min="0" max="100" value="100" aria-label="${s.name} volume">`;
+  s.tile = tile;
+  s.button = tile.querySelector('.toggle');
+  s.slider = tile.querySelector('.vol');
+  fill(s.slider);
+  s.button.addEventListener('click', () => setSound(s, s.fading ? true : !s.on));   // clicking a fading tile keeps it playing
+  s.slider.addEventListener('input', () => setVol(s, s.slider.value / 100));
+  grid.appendChild(tile);
+});
+
+// turn a sound on or off (with the gentle fade)
+function setSound(s, on) {
+  if (on) {
+    initAudio();
+    if (ctx.state === 'suspended') ctx.resume();
+    if (!s.gain) {                            // build the sound the first time it is needed
+      s.gain = amp(0);
+      s.gain.connect(master);
+      s.build(s.gain, s);
+    }
+  }
+  if (s.fading && s.gain) {                     // stop an end-of-session fade that is still running
+    s.fading = false;
+    const t = ctx.currentTime;
+    s.gain.gain.cancelScheduledValues(t);
+    s.gain.gain.setValueAtTime(s.gain.gain.value, t);
+  }
+  const wasOn = s.on;
+  s.on = on;
+  if (s.gain) s.gain.gain.setTargetAtTime(on ? s.vol : 0, ctx.currentTime, 0.6);
+  if (on && !wasOn && s.fire) setTimeout(() => s.on && s.fire(), 500);
+
+  s.tile.classList.toggle('on', on);
+  s.button.setAttribute('aria-pressed', on);
+  s.button.querySelector('.label').textContent = on ? 'Playing' : 'Off';
+}
+
+// change one sound's volume
+function setVol(s, v) {
+  s.vol = v;
+  s.slider.value = Math.round(v * 100);
+  fill(s.slider);
+  if (s.on && s.gain) s.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.1);
+}
+
+// master volume
+const masterSlider = document.getElementById('masterVol');
+function setMaster(v) {
+  masterVol = v;
+  masterSlider.value = Math.round(v * 100);
+  fill(masterSlider);
+  if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.1);
+}
+masterSlider.addEventListener('input', () => setMaster(masterSlider.value / 100));
+fill(masterSlider);
+
+// apply a mix: sounds in the list turn on at their level, all others turn off
+function applyMix(levels) {
+  sounds.forEach(s => {
+    if (levels[s.id] !== undefined) { setVol(s, levels[s.id]); setSound(s, true); }
+    else setSound(s, false);
+  });
+}
+
+/* ---------- Ready-made mixes ---------- */
+const mixes = [
+  { name: '🏠 Rainy cabin',    levels: { rain: 0.8, fire: 0.6, thunder: 0.35, deep: 0.25 } },
+  { name: '🌙 Night beach',    levels: { ocean: 0.85, wind: 0.3, deep: 0.2 } },
+  { name: '🌲 Forest morning', levels: { birds: 0.7, stream: 0.65, wind: 0.25 } },
+  { name: '🎧 Deep focus',     levels: { deep: 0.8, rain: 0.25 } }
+];
+const mixesBox = document.getElementById('mixes');
+mixes.forEach(m => {
+  const chip = document.createElement('button');
+  chip.className = 'chip';
+  chip.textContent = m.name;
+  chip.addEventListener('click', () => applyMix(m.levels));
+  mixesBox.appendChild(chip);
+});
+
+/* ---------- Save my mix (localStorage) ---------- */
+const KEY = 'calmspace-mix';
+const myMix = document.createElement('button');
+myMix.className = 'chip';
+myMix.textContent = '⭐ My mix';
+mixesBox.appendChild(myMix);
+
+function readSaved() {
+  try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+}
+function refreshMyMix() { myMix.disabled = !readSaved(); }
+
+const saveBtn = document.getElementById('saveBtn');
+saveBtn.addEventListener('click', () => {
+  const levels = {};
+  sounds.forEach(s => { if (s.on) levels[s.id] = s.vol; });   // only the sounds that are playing
+  try { localStorage.setItem(KEY, JSON.stringify({ master: masterVol, levels })); } catch (e) {}
+  refreshMyMix();
+  saveBtn.textContent = 'Saved ✓';
+  setTimeout(() => { saveBtn.textContent = 'Save my mix'; }, 1800);
+});
+
+myMix.addEventListener('click', () => {
+  const saved = readSaved();
+  if (!saved) return;
+  setMaster(saved.master);
+  applyMix(saved.levels);
+});
+refreshMyMix();
+
+/* ---------- Focus timer ---------- */
+const RING = 2 * Math.PI * 96;                 // length of the ring's outline
+const timeEl = document.getElementById('time');
+const noteEl = document.getElementById('timeNote');
+const arc = document.getElementById('ringArc');
+const timerBtn = document.getElementById('timerBtn');
+let minutes = 25, totalMs = minutes * 60000, remainingMs = totalMs;
+let endAt = 0, ticker = null, running = false, finished = false;
+
+function fmt(ms) {
+  const sec = Math.ceil(ms / 1000);
+  return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+}
+function drawTimer() {                          // the ring fills as time passes
+  timeEl.textContent = fmt(remainingMs);
+  arc.style.strokeDashoffset = RING * (remainingMs / totalMs);
+}
+
+function startTimer() {
+  if (finished) { remainingMs = totalMs; finished = false; }
+  running = true;
+  endAt = Date.now() + remainingMs;
+  ticker = setInterval(updateTimer, 250);
+  timerBtn.textContent = 'Pause';
+  noteEl.textContent = 'Focusing';
+  drawTimer();
+}
+function pauseTimer() {
+  updateTimer();                                // bring the clock fully up to date first
+  if (finished) return;                         // the session ended at that very moment
+  clearInterval(ticker);
+  running = false;
+  timerBtn.textContent = 'Resume';
+  noteEl.textContent = 'Paused';
+}
+function updateTimer() {
+  remainingMs = Math.max(0, endAt - Date.now());
+  drawTimer();
+  if (remainingMs <= 0) finishTimer();
+}
+function finishTimer() {
+  clearInterval(ticker);
+  running = false;
+  finished = true;
+  timerBtn.textContent = 'Start again';
+  noteEl.textContent = 'Session complete';
+  addSession(minutes);
+  fadeOutAll();
+}
+function chooseDuration(m) {                    // picking a new length resets the timer
+  clearInterval(ticker);
+  running = false; finished = false;
+  minutes = m; totalMs = m * 60000; remainingMs = totalMs;
+  timerBtn.textContent = 'Start';
+  noteEl.textContent = 'Ready to focus';
+  document.querySelectorAll('#durations .chip').forEach(c =>
+    c.setAttribute('aria-pressed', Number(c.dataset.min) === m));
+  drawTimer();
+}
+timerBtn.addEventListener('click', () => (running ? pauseTimer() : startTimer()));
+
+[15, 25, 45, 60].forEach(m => {
+  const chip = document.createElement('button');
+  chip.className = 'chip';
+  chip.dataset.min = m;
+  chip.textContent = m + ' min';
+  chip.addEventListener('click', () => chooseDuration(m));
+  document.getElementById('durations').appendChild(chip);
+});
+
+// at the end, every playing sound fades to silence over 5 seconds
+function fadeOutAll() {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const fading = sounds.filter(s => s.on && s.gain);
+  fading.forEach(s => {
+    s.fading = true;
+    s.gain.gain.cancelScheduledValues(t);
+    s.gain.gain.setValueAtTime(s.gain.gain.value, t);
+    s.gain.gain.linearRampToValueAtTime(0, t + 5);
+    s.button.querySelector('.label').textContent = 'Fading out';
+  });
+  setTimeout(() => fading.forEach(s => {        // then switch the tiles off
+    if (!s.fading) return;                      // unless the person took over during the fade
+    s.fading = false;
+    s.on = false;
+    s.tile.classList.remove('on');
+    s.button.setAttribute('aria-pressed', false);
+    s.button.querySelector('.label').textContent = 'Off';
+  }), 5200);
+}
+
+/* ---------- Daily stats and weekly chart (localStorage) ---------- */
+const STATS_KEY = 'calmspace-stats';
+function dayKey(d) {                            // e.g. "2026-12-05" in your own time zone
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function loadStats() {
+  try { return JSON.parse(localStorage.getItem(STATS_KEY)) || {}; } catch (e) { return {}; }
+}
+function addSession(mins) {
+  const stats = loadStats();
+  const k = dayKey(new Date());
+  const day = stats[k] || { sessions: 0, minutes: 0 };
+  day.sessions += 1;
+  day.minutes += mins;
+  stats[k] = day;
+  try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch (e) {}
+  renderStats();
+}
+function renderStats() {
+  const stats = loadStats();
+  const days = [];
+  for (let i = 6; i >= 0; i--) {                // the last 7 days, today on the right
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const rec = stats[dayKey(d)] || { sessions: 0, minutes: 0 };
+    days.push({ label: d.toLocaleDateString('en-US', { weekday: 'short' }), sessions: rec.sessions, minutes: rec.minutes, today: i === 0 });
+  }
+  const max = Math.max(1, ...days.map(d => d.minutes));
+  const week = days.reduce((sum, d) => sum + d.minutes, 0);
+  document.getElementById('chart').innerHTML = days.map(d =>
+    `<div class="col" title="${d.sessions} session${d.sessions === 1 ? '' : 's'}, ${d.minutes} min">
+       <span class="val">${d.minutes || ''}</span>
+       <div class="bar${d.today ? ' today' : ''}" style="height:${Math.max(4, Math.round(d.minutes / max * 84))}px"></div>
+       <span class="day">${d.label}</span>
+     </div>`).join('');
+  const t = days[6];
+  document.getElementById('todayStats').textContent =
+    `Today: ${t.sessions} ${t.sessions === 1 ? 'session' : 'sessions'}, ${t.minutes} min. This week: ${week} min.`;
+  document.getElementById('chartHint').hidden = week > 0;
+}
+
+chooseDuration(25);
+renderStats();
+
+/* ---------- Animated night scene ---------- */
+const canvas = document.getElementById('scene');
+const g = canvas.getContext('2d');
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;   // no flashing or twinkling if the person asks for less motion
+const soundById = id => sounds.find(s => s.id === id);
+let W = 0, H = 0, skyC, hillsC;
+let drops = [], sparks = [], sparkAcc = 0, bolt = null, flash = 0;
+let rainAmt = 0, fireAmt = 0;                  // 0 to 1, they ease in and out
+
+const stars = Array.from({ length: 110 }, () => ({
+  x: Math.random(), y: Math.random() * 0.62,
+  r: 0.5 + Math.random() * 1.2, p: Math.random() * 6.28, sp: 0.3 + Math.random() * 0.6
+}));
+
+// one rolling ridge of hills
+function ridge(c, base, a1, f1, a2, f2, ph, fill, rim) {
+  c.beginPath();
+  for (let x = 0; x <= W + 8; x += 8) {
+    const y = base + Math.sin(x * f1 + ph) * a1 + Math.sin(x * f2 + ph * 2.3) * a2;
+    if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  if (rim) { c.strokeStyle = rim; c.lineWidth = 1.2; c.stroke(); }
+  c.lineTo(W, H); c.lineTo(0, H); c.closePath();
+  c.fillStyle = fill; c.fill();
+}
+
+// the parts that never move are drawn once, not every frame
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  skyC = document.createElement('canvas');
+  hillsC = document.createElement('canvas');
+  [skyC, hillsC].forEach(c => { c.width = W * dpr; c.height = H * dpr; });
+
+  const s = skyC.getContext('2d');
+  s.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sky = s.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0B1026');
+  sky.addColorStop(1, '#1B2150');
+  s.fillStyle = sky; s.fillRect(0, 0, W, H);
+  const phone = W < 760;                       // small moon tucked in the corner on phones
+  const mx = phone ? W - 40 : W * 0.82, my = phone ? 44 : H * 0.14;   // moon with a soft lavender glow
+  const glow = s.createRadialGradient(mx, my, 0, mx, my, phone ? 100 : 180);
+  glow.addColorStop(0, 'rgba(185,167,245,0.32)');
+  glow.addColorStop(1, 'rgba(185,167,245,0)');
+  s.fillStyle = glow; s.fillRect(0, 0, W, H);
+  s.fillStyle = 'rgba(232,236,255,0.9)';
+  s.beginPath(); s.arc(mx, my, phone ? 12 : 22, 0, 6.283); s.fill();
+
+  const h = hillsC.getContext('2d');
+  h.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ridge(h, H * 0.74, 22, 0.004, 10, 0.011, 1.2, '#141a42', 'rgba(185,167,245,0.22)');
+  ridge(h, H * 0.84, 26, 0.0055, 9, 0.014, 4.1, '#0f1436', null);
+  ridge(h, H * 0.93, 14, 0.008, 6, 0.02, 2.2, '#0a0e28', null);
+}
+resize();
+window.addEventListener('resize', resize);
+
+/* lightning: a jagged bolt from the sky plus a bright flash */
+function makeBolt() {
+  let x = W * (0.15 + Math.random() * 0.7), y = 0;
+  const endY = H * (0.45 + Math.random() * 0.2);
+  const main = [[x, y]];
+  while (y < endY) { y += 14 + Math.random() * 26; x += (Math.random() - 0.5) * 50; main.push([x, y]); }
+  const k = Math.floor(main.length * 0.4);
+  let bx = main[k][0], by = main[k][1];
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  const branch = [[bx, by]];
+  for (let i = 0; i < 6; i++) { bx += dir * (6 + Math.random() * 24); by += 10 + Math.random() * 18; branch.push([bx, by]); }
+  return { main, branch };
+}
+function lightning() {                          // called by the thunder sound
+  if (calm || !W) return;
+  bolt = makeBolt();
+  flash = 1;
+  setTimeout(() => { flash = 0.85; }, 130);     // a quick second flicker
+}
+function strokeLine(pts) {
+  g.beginPath();
+  pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+  g.stroke();
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const t = now / 1000;
+
+  // how strongly rain and fire show depends on the tile and its slider
+  const rain = soundById('rain'), fire = soundById('fire');
+  rainAmt += ((rain.on ? 0.3 + 0.7 * rain.vol : 0) - rainAmt) * Math.min(1, dt * 1.5);
+  fireAmt += ((fire.on ? 0.3 + 0.7 * fire.vol : 0) - fireAmt) * Math.min(1, dt * 1.5);
+
+  g.drawImage(skyC, 0, 0, W, H);
+
+  for (const s of stars) {                      // slowly twinkling stars, hidden by rain clouds
+    g.globalAlpha = (calm ? 0.8 : 0.55 + 0.45 * Math.sin(t * s.sp + s.p)) * (1 - rainAmt * 0.75);
+    g.fillStyle = '#E8ECFF';
+    g.beginPath(); g.arc(s.x * W, s.y * H, s.r, 0, 6.283); g.fill();
+  }
+  g.globalAlpha = 1;
+  if (rainAmt > 0.01) { g.fillStyle = `rgba(6,9,24,${rainAmt * 0.35})`; g.fillRect(0, 0, W, H); }
+
+  g.drawImage(hillsC, 0, 0, W, H);
+
+  /* fireplace: warm flickering glow and rising sparks */
+  const fx = W * 0.5, fy = H * 0.97;
+  if (fireAmt > 0.01) {
+    const flick = calm ? 1 : 1 + 0.08 * Math.sin(t * 9) + 0.05 * Math.sin(t * 23.7 + 1);
+    const r = Math.max(W, H) * 0.55 * flick;
+    const gr = g.createRadialGradient(fx, fy, 0, fx, fy, r);
+    gr.addColorStop(0, `rgba(255,150,60,${0.55 * fireAmt})`);
+    gr.addColorStop(0.35, `rgba(255,110,40,${0.22 * fireAmt})`);
+    gr.addColorStop(1, 'rgba(255,90,30,0)');
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+
+    sparkAcc += dt * fireAmt * 40;
+    while (sparkAcc >= 1) {
+      sparkAcc -= 1;
+      sparks.push({ x: fx + (Math.random() - 0.5) * W * 0.3, y: fy - Math.random() * H * 0.04,
+                    vx: (Math.random() - 0.5) * 22, vy: -(40 + Math.random() * 80),
+                    life: 0, max: 1.4 + Math.random() * 1.6, r: 1 + Math.random() * 1.6 });
+    }
+  }
+  g.globalCompositeOperation = 'lighter';
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.life += dt;
+    if (p.life > p.max) { sparks.splice(i, 1); continue; }
+    p.x += (p.vx + Math.sin(p.life * 5 + p.x) * 14) * dt;
+    p.y += p.vy * dt;
+    const k = p.life / p.max;
+    g.fillStyle = `rgba(255,${Math.round(200 - 110 * k)},60,${1 - k})`;
+    g.beginPath(); g.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, 6.283); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+
+  /* rain: slanted streaks, more of them when the slider is higher */
+  const target = Math.round(rainAmt * 240);
+  while (drops.length < target) {
+    drops.push({ x: Math.random() * (W + 100) - 50, y: -Math.random() * H * 0.5,
+                 l: 10 + Math.random() * 14, v: 700 + Math.random() * 400, a: 0.2 + Math.random() * 0.35 });
+  }
+  g.strokeStyle = 'rgb(190,205,255)';
+  g.lineWidth = 1;
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.y += d.v * dt;
+    d.x += d.v * 0.2 * dt;
+    if (d.y > H + 20) {
+      if (drops.length > target) { drops.splice(i, 1); continue; }
+      d.y = -20; d.x = Math.random() * (W + 100) - 50;
+    }
+    g.globalAlpha = d.a;
+    g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x - d.l * 0.2, d.y - d.l); g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  /* lightning flash */
+  if (flash > 0.01) {
+    g.fillStyle = `rgba(205,215,255,${flash * 0.3})`;
+    g.fillRect(0, 0, W, H);
+    if (bolt) {
+      g.save();
+      g.globalAlpha = Math.min(1, flash * 1.2);
+      g.strokeStyle = '#EEF1FF'; g.lineJoin = 'round';
+      g.shadowColor = '#B9A7F5'; g.shadowBlur = 22;
+      g.lineWidth = 2.4; strokeLine(bolt.main);
+      g.lineWidth = 1.2; strokeLine(bolt.branch);
+      g.restore();
+    }
+    flash = Math.max(0, flash - dt * 3.2);
+  } else {
+    bolt = null;
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
